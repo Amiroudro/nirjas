@@ -3,13 +3,17 @@
 import re
 
 _BANGLA_LETTER = re.compile(r"[\u0985-\u09b9]")
+_LATIN_LETTER = re.compile(r"[A-Za-z]")
 _BENGALI_STORY_FIELDS = ("headline", "one_liner", "summary", "why_it_matters")
 _PERCENTAGE_POINTS = re.compile(r"_{2,}\s+percentage points?\b", re.IGNORECASE)
 _PERCENT_UNIT = re.compile(r"\bpercent\b|%", re.IGNORECASE)
 
 
 def _has_bangla(value):
-    return isinstance(value, str) and _BANGLA_LETTER.search(value) is not None
+    if not isinstance(value, str):
+        return False
+    bangla = len(_BANGLA_LETTER.findall(value))
+    return bangla > 0 and bangla >= len(_LATIN_LETTER.findall(value))
 
 
 def edition_problems(english, bangla):
@@ -33,6 +37,11 @@ def edition_problems(english, bangla):
         for field in _BENGALI_STORY_FIELDS:
             if not isinstance(record, dict) or not _has_bangla(record.get(field)):
                 problems.append(f"{identifier}: needs Bangla {field}")
+        if source.get("category") == "Editorial & Opinion" and isinstance(record, dict):
+            qa = record.get("exam_qa")
+            argument = qa[0].get("a") if isinstance(qa, list) and qa and isinstance(qa[0], dict) else None
+            if (not _has_bangla(argument) or argument.strip() == str(record.get("headline", "")).strip()):
+                problems.append(f"{identifier}: needs a Bangla explanation of the editorial argument")
     for question in english_questions:
         if not isinstance(question, dict) or type(question.get("no")) is not int:
             problems.append("A question is missing its number")
@@ -69,6 +78,11 @@ def apply_bangla_review(english, overlay, reviewed):
                 if not _has_bangla(row[field]):
                     raise ValueError(f"{identifier}: reviewed {field} needs Bangla")
                 overlay["stories"][identifier][field] = row[field]
+        if "editorial_argument" in row:
+            argument = row["editorial_argument"]
+            if story.get("category") != "Editorial & Opinion" or not _has_bangla(argument):
+                raise ValueError(f"{identifier}: invalid reviewed editorial argument")
+            overlay["stories"][identifier]["exam_qa"][0]["a"] = argument
     questions = {str(question["no"]): question for question in english["mcqs"]}
     for identifier, row in reviewed.get("mcqs", {}).items():
         original = questions.get(identifier)

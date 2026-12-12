@@ -82,32 +82,9 @@ jobs:
                   bn = json.loads(bn_path.read_text(encoding="utf-8"))
                   if bn.get("edition_date") != day or bn.get("language") != "bn":
                       raise SystemExit(f"Bangla edition metadata mismatch: {day}")
-                  stories = bn.get("stories")
-                  if isinstance(stories, dict):
-                      for story_id, story in stories.items():
-                          if not isinstance(story, dict):
-                              continue
-                          # This is a structural gate, not a claim of human or factual verification.
-                          required = ("headline", "summary", "why_it_matters")
-                          if all(isinstance(story.get(k), str) and story[k].strip() for k in required):
-                              story["translation_status"] = "automated_checks_passed"
-                          else:
-                              story.pop("translation_status", None)
-                  elif isinstance(stories, list):
-                      for story in stories:
-                          if not isinstance(story, dict):
-                              continue
-                          required = ("headline", "summary", "why_it_matters")
-                          if all(isinstance(story.get(k), str) and story[k].strip() for k in required):
-                              story["translation_status"] = "automated_checks_passed"
-                          else:
-                              story.pop("translation_status", None)
-                  else:
+                  if not isinstance(bn.get("stories"), (dict, list)):
                       raise SystemExit(f"Invalid Bangla stories shape: {day}")
-                  (bn_target / bn_name).write_text(
-                      json.dumps(bn, ensure_ascii=False, indent=2) + "\n",
-                      encoding="utf-8"
-                  )
+                  shutil.copy2(bn_path, bn_target / bn_name)
 
           # Preserve the source publication registry, but only include files actually copied.
           dates = {e["edition_date"] for e in published}

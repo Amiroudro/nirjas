@@ -93,16 +93,19 @@ class _Practice extends StatelessWidget {
         answer < 0 || answer >= choices.length || choices.any((c) => c is! String)) {
       return const SizedBox.shrink();
     }
-    return ExpansionTile(
-      tilePadding: EdgeInsets.zero,
-      title: Text(stem),
-      children: [
-        for (final choice in choices) ListTile(dense: true, title: Text(choice as String)),
-        ListTile(
-          title: Text('সঠিক উত্তর: ${choices[answer]}'),
-          subtitle: explanation is String ? Text(explanation) : null,
-        ),
-      ],
+    return Material(
+      type: MaterialType.transparency,
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        title: Text(stem),
+        children: [
+          for (final choice in choices) ListTile(dense: true, title: Text(choice as String)),
+          ListTile(
+            title: Text('সঠিক উত্তর: ${choices[answer]}'),
+            subtitle: explanation is String ? Text(explanation) : null,
+          ),
+        ],
+      ),
     );
   }
 }

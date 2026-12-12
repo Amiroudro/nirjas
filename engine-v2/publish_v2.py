@@ -69,6 +69,7 @@ import unicodedata
 import urllib.parse
 from datetime import date as _date, datetime, timedelta
 from pathlib import Path
+import common
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -592,9 +593,18 @@ def check_gate(date_str, run_dir, staging_dir, editions_dir=None,
         put(11, False, f"staged data-{date_str}.json unreadable: {data['__load_error__']}")
     else:
         got = data.get("coverage")
-        put(11, got == expected_cov,
-            f"{got!r}" + ("" if got == expected_cov
-                          else f" -- expected {expected_cov!r}"))
+        rows = (articles_doc or {}).get("articles", []) if isinstance(articles_doc, dict) else []
+        eligible = {common.strip_tracking(row["url"]) for row in rows
+                    if isinstance(row, dict) and isinstance(row.get("url"), str)
+                    and row.get("publication_source") != "lastmod"
+                    and common.in_edition_window(row.get("published"), date_str)}
+        uncovered = []
+        for story in data.get("stories", []):
+            sources = story.get("sources") or []
+            if not sources or common.strip_tracking(sources[0].get("url") or "") not in eligible:
+                uncovered.append(story.get("id", "?"))
+        put(11, got == expected_cov and bool(data.get("stories")) and not uncovered,
+            f"{got!r}; expected {expected_cov!r}; missing in-window source timestamps: {uncovered}")
 
     # --- 12. Bengali overlay ----------------------------------------------------
     if bn is None:
@@ -1230,6 +1240,11 @@ def run_publish(date_str, run_dir, staging_dir, editions_dir,
         staged_index = json.loads(artifacts[f"index-{date_str}.json"])
     except (OSError, LookupError, ValueError) as exc:
         return _refuse(f"staged file unreadable ({exc}). Nothing written.")
+    current_checks, _ = check_gate(date_str, run_dir, staging_dir, editions_dir, app_editions_dir)
+    _, failed, unresolved, _ = gate_tally(current_checks)
+    if failed or unresolved or digest != package_fingerprint(package_files(date_str, staging_dir)):
+        return _refuse(f"current release checks do not confirm the staged package; "
+                       f"failed: {failed}; unresolved: {unresolved}")
     # Coverage must be the gate-verified label.
     expected_cov = coverage_label(day)
     if data.get("coverage") != expected_cov:

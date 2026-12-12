@@ -14,14 +14,13 @@ import ssl
 import unicodedata
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
 try:
     from zoneinfo import ZoneInfo
     _DHAKA = ZoneInfo("Asia/Dhaka")
 except Exception:  # pragma: no cover - zoneinfo data missing
-    from datetime import timedelta
     _DHAKA = timezone(timedelta(hours=6))
 
 UA_STRING = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -230,6 +229,15 @@ def parse_pubdate(raw):
         return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
     except Exception:
         return None
+
+
+def in_edition_window(raw, day):
+    """Require a timestamp with an explicit timezone in the Dhaka edition window."""
+    if not isinstance(raw, str) or not re.search(r"(?:Z|[+-]\d{2}:?\d{2}|\bGMT|\bUTC)$", raw.strip(), re.I):
+        return False
+    published = parse_pubdate(raw)
+    end = datetime.fromisoformat(day).replace(hour=7, minute=47, tzinfo=_DHAKA)
+    return published is not None and end - timedelta(days=1) <= published < end
 
 
 def norm_bangla(text):

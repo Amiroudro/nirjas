@@ -382,7 +382,8 @@ def parse_news_sitemap(text, default_source, found_via="rss"):
     for block in re.findall(r"<url>(.*?)</url>", text, re.S):
         link = common.strip_tracking(_grab(block, "loc"))
         title = _grab(block, "news:title")
-        pub = _grab(block, "news:publication_date") or _grab(block, "lastmod")
+        published = _grab(block, "news:publication_date")
+        pub = published or _grab(block, "lastmod")
         if not title or not link:
             continue
         if any(p in link for p in SKIP_URL_PARTS):
@@ -390,7 +391,8 @@ def parse_news_sitemap(text, default_source, found_via="rss"):
         items.append({"title": title, "url": link,
                       "source": source_from_url(link) or default_source,
                       "section": "", "published": pub, "summary": "",
-                      "found_via": found_via, "title_source": "feed"})
+                      "found_via": found_via, "title_source": "feed",
+                      "publication_source": "news_sitemap" if published else "lastmod"})
     return items
 
 
@@ -434,7 +436,8 @@ def parse_plain_sitemap(text, default_source, found_via="sitemap",
         items.append({"title": title, "url": link,
                       "source": source_from_url(link) or default_source,
                       "section": "", "published": pub, "summary": "",
-                      "found_via": found_via, "title_source": "slug"})
+                      "found_via": found_via, "title_source": "slug",
+                      "publication_source": "lastmod"})
     return items
 
 
@@ -1266,25 +1269,21 @@ def _resolve_one_title(article):
 
 
 def _resolve_one_page(article):
-    """Fetch one article page and return (real headline, lead image
-    URL). ONE fetch serves both: the og:image is extracted from the
-    same HTML the headline comes from — never a second request per
-    article. On any failure both are "" and the caller keeps the
-    slug title and an empty image_url."""
+    """Fetch the publisher headline and explicit publication timestamp."""
     url = article.get("url") or ""
-    if not url or not _is_direct(url):
-        return "", ""
-    if not rights_registry.page_metadata_decision(url)[0]:
-        return "", ""
-    if not common.robots_allowed(url):
-        return "", ""
+    if (not url or not _is_direct(url)
+            or not rights_registry.page_metadata_decision(url)[0]
+            or not common.robots_allowed(url)):
+        return "", "", ""
     for _attempt in range(2):
         try:
             html_text = common.fetch_text(url, timeout=20)
-            return extract_page_title(html_text), ""
+            markup = _DiscoveryMarkup()
+            markup.feed(html_text)
+            return extract_page_title(html_text), "", markup.published
         except Exception:
             continue
-    return "", ""
+    return "", "", ""
 
 
 def resolve_slug_titles(articles, clusters=None, max_workers=TITLE_RESOLVE_WORKERS,
@@ -1329,9 +1328,12 @@ def resolve_slug_titles(articles, clusters=None, max_workers=TITLE_RESOLVE_WORKE
                 failed += 1  # over budget: slug title kept
                 continue
             try:
-                title, image_url = fut.result()
+                title, image_url, published = fut.result()
             except Exception:
-                title, image_url = "", ""
+                title, image_url, published = "", "", ""
+            if published:
+                art["published"] = published
+                art["publication_source"] = "publisher_page"
             if image_url:
                 art["image_url"] = image_url
             if title:

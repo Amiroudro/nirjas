@@ -83,22 +83,25 @@ class StudyContextSection extends StatelessWidget {
         ));
       }
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (events.length > 1)
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: const Text('ঘটনাক্রম ও পটভূমি'),
-            children: events,
-          ),
-        if (connections.isNotEmpty)
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: const Text('জ্ঞানচিত্র'),
-            children: connections,
-          ),
-      ],
+    return Material(
+      type: MaterialType.transparency,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (events.length > 1)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: const Text('ঘটনাক্রম ও পটভূমি'),
+              children: events,
+            ),
+          if (connections.isNotEmpty)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: const Text('জ্ঞানচিত্র'),
+              children: connections,
+            ),
+        ],
+      ),
     );
   }
 }

@@ -5,6 +5,40 @@ import re
 from concept_chains import POLICY_RATE_ARTICLE, POLICY_RATE_SOURCE
 
 PARIS_SOURCE = "https://unfccc.int/process-and-meetings/the-paris-agreement"
+ADB_EDUCATION_ARTICLE = (
+    "https://www.tbsnews.net/bangladesh/education/"
+    "adb-approves-350-million-financing-package-modernise-education-bangladesh"
+)
+ADB_EDUCATION_SOURCE = (
+    "https://www.adb.org/news/adb-approves-350-million-financial-package-"
+    "advance-modern-education-bangladesh"
+)
+
+
+def _attach_adb_education(story):
+    records = (
+        ("finance", "উন্নয়ন অর্থায়ন", "৩৫০ মিলিয়ন ডলারের প্যাকেজে ৩০০ মিলিয়ন ডলার ফলাফলভিত্তিক ঋণ ও ৫০ মিলিয়ন ডলার অনুদান রয়েছে।"),
+        ("programme", "নেক্সটজেন শিক্ষা কর্মসূচি", "এই অর্থায়ন বাংলাদেশের প্রাক্‌-প্রাথমিক, প্রাথমিক ও মাধ্যমিক শিক্ষার কর্মসূচিতে সহায়তা করবে।"),
+        ("access", "শিক্ষার সুযোগ", "কর্মসূচির লক্ষ্য ২ কোটি ১০ লাখের বেশি শিক্ষার্থীর জন্য অন্তর্ভুক্তিমূলক শিক্ষার সুযোগ বাড়ানো।"),
+    )
+    source = ADB_EDUCATION_SOURCE
+    publisher = "এশীয় উন্নয়ন ব্যাংক"
+    story["knowledge_map"] = {
+        "nodes": [_node(key, label, text, source, publisher) for key, label, text in records],
+        "edges": [
+            {"from": "finance", "to": "programme", "label_bn": "কর্মসূচিতে অর্থায়ন করে", "source_url": source},
+            {"from": "programme", "to": "access", "label_bn": "শিক্ষার সুযোগ বাড়ানোর লক্ষ্য রাখে", "source_url": source},
+        ],
+    }
+    story["concept_chain"] = {
+        "intro_bn": "ঋণ ও অনুদান কীভাবে একটি জাতীয় শিক্ষা কর্মসূচিতে যুক্ত হয়, তা এই অর্থায়ন দিয়ে বোঝা যায়।",
+        "intro_source_url": source,
+        "nodes": [
+            {"id": key, "name_bn": label, "unverified": False,
+             "facts": [{"text": text, "source_url": source, "source_name": publisher}]}
+            for key, label, text in records
+        ],
+    }
 
 
 def _node(identifier, name, text, source_url, source_name):
@@ -16,6 +50,8 @@ def attach_study_context(stories, edition_date):
     for story in stories:
         urls = {str(source.get("url", "")).split("?", 1)[0]
                 for source in story.get("sources", []) if isinstance(source, dict)}
+        if ADB_EDUCATION_ARTICLE in urls:
+            _attach_adb_education(story)
         if POLICY_RATE_ARTICLE in urls:
             story["knowledge_map"] = {
                 "nodes": [

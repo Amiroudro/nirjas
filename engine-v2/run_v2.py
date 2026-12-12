@@ -33,7 +33,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from step2_prefilter import prefilter_batch, write_log
-from step3_decide import ADMISSION_PROMOTION, decide, decide_batch, score_editorial
+from step3_decide import ADMISSION_PROMOTION, ROUTINE_DETENTION, decide, decide_batch, score_editorial
 from step1_collect import (fetch_bodies_for_kept, fetch_bodies_for_mains,
                            pick_main, pick_main_with_bodies,
                            resolve_slug_titles)
@@ -226,7 +226,7 @@ def shortlist_clusters(clusters, by_id, limit=50):
         headline = {key: article[key] for key in ("title", "source", "published", "url", "id")
                     if key in article}
         decision = decide(headline)
-        if decision.get("reason") == ADMISSION_PROMOTION:
+        if decision.get("reason") in (ADMISSION_PROMOTION, ROUTINE_DETENTION):
             continue
         if re.search(r"\b(?:adb|world bank|asian development bank)\b.*"
                      r"\b(?:approves?|signs?|financing package)\b|"
@@ -288,6 +288,10 @@ def _run_article_batch(date, articles, clusters, outdir, stats, engine_label,
     articles, denied = rights_registry.filter_metadata_items(articles)
     stats["rights_blocked"] = denied
     stats["collected"] = len(articles)
+    articles = [article for article in articles
+                if article.get("publication_source") != "lastmod"
+                and common.in_edition_window(article.get("published"), date)]
+    stats["outside_or_unverified_window"] = stats["collected"] - len(articles)
 
     # ---- Editorial split (Decision 2) --------------------------------
     # Opinion/editorial items never enter the news flow: they are

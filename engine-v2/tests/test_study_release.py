@@ -10,15 +10,30 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from content_gate import check_edition
+from common import in_edition_window
 from edition_quality import apply_bangla_review, edition_problems
 from publish_v2 import archive_validator_failures, package_files, package_fingerprint, run_publish
 from run_v2 import run_from_articles, shortlist_clusters
-from step3_decide import ADMISSION_PROMOTION, decide
-from study_context import attach_study_context
+from step3_decide import ADMISSION_PROMOTION, ROUTINE_DETENTION, decide
+from study_context import ADB_EDUCATION_ARTICLE, ADB_EDUCATION_SOURCE, attach_study_context
 from concept_chains import POLICY_RATE_ARTICLE
 
 
 class StudyReleaseTests(unittest.TestCase):
+    def test_coverage_uses_dhaka_time_and_rejects_unknown_time(self):
+        day = "2026-12-02"
+        self.assertTrue(in_edition_window("2026-12-01T01:47:00Z", day))
+        self.assertTrue(in_edition_window("2026-12-02T07:46:59+06:00", day))
+        for stamp in (None, day, f"{day}T07:46:00", f"{day}T07:47:00+06:00",
+                      f"{day}T16:15:45+06:00"):
+            self.assertFalse(in_edition_window(stamp, day), stamp)
+
+    def test_detention_count_does_not_enter_exam_review(self):
+        article = {"id": "a12", "title": "Ansar detains 6 over alleged sabotage attempt",
+                   "url": "https://tbsnews.net/news/incident"}
+        self.assertEqual(decide(article)["reason"], ROUTINE_DETENTION)
+        self.assertEqual(shortlist_clusters([{"main_id": "a12"}], {"a12": article}), [])
+
     def test_admission_fair_does_not_enter_the_review_budget(self):
         article = {"id": "ad", "title": "University opens Spring admission fair",
                    "url": "https://tbsnews.net/news/fair"}
@@ -83,13 +98,17 @@ class StudyReleaseTests(unittest.TestCase):
         policy = {"id": "CA01", "sources": [{"url": POLICY_RATE_ARTICLE}]}
         climate = {"id": "CA02", "headline": "Climate funding at COP31"}
         unrelated = {"id": "CA03", "headline": "Sports results"}
-        attach_study_context([policy, climate, unrelated], "2026-12-02")
+        education = {"id": "CA04", "sources": [{"url": ADB_EDUCATION_ARTICLE}]}
+        attach_study_context([policy, climate, unrelated, education], "2026-12-02")
         self.assertEqual(len(policy["knowledge_map"]["edges"]), 3)
         events = climate["timeline"]
         self.assertEqual([event["date"] for event in events], ["2015-12-12", "2016-11-04"])
         self.assertTrue(all(event["source_url"].startswith("https://unfccc.int/") for event in events))
         self.assertNotIn("timeline", unrelated)
         self.assertNotIn("knowledge_map", unrelated)
+        self.assertEqual(len(education["concept_chain"]["nodes"]), 3)
+        self.assertTrue(all(edge["source_url"] == ADB_EDUCATION_SOURCE
+                            for edge in education["knowledge_map"]["edges"]))
 
     def test_language_gate_and_percentage_point_units(self):
         english = {

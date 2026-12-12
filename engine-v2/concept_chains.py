@@ -951,6 +951,9 @@ def attach_concept_chains(edition, all_editions):
     attached = 0
     stories = edition.get("stories") or []
     for story in stories:
+        if story.get("concept_chain"):
+            attached += 1
+            continue
         chain = chain_for_story(
             story, edition.get("edition_date", ""), all_editions
         )
