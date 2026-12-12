@@ -5,7 +5,7 @@
 ///   sections, source as an object, list MCQ options with an int
 ///   `correct`, GK tables, a/b distinctions, institutions and
 ///   extra-knowledge as their own sections, list synonyms/antonyms.
-/// * a real v1 renovated file (renovated-editions/data-2026-11-01.json)
+/// * a real v1 renovated file (assets/editions/data-2026-11-01.json)
 ///   — `exam_notes` still present, plain-string news source, map-keyed
 ///   MCQ options — must render without changes.
 /// * Edition 11 (17 Nov, bundled) — NO learning_module at all — the
@@ -401,7 +401,7 @@ void main() {
       for (var day = 1; day <= 16; day++) {
         final dd = day.toString().padLeft(2, '0');
         final file = File(
-          '../renovated-editions/data-2026-11-$dd.json',
+          'assets/editions/data-2026-11-$dd.json',
         );
         expect(file.existsSync(), isTrue, reason: file.path);
         final data =
@@ -444,7 +444,7 @@ void main() {
       for (var day = 1; day <= 16; day++) {
         final dd = day.toString().padLeft(2, '0');
         final file = File(
-          '../renovated-editions/data-2026-11-$dd.json',
+          'assets/editions/data-2026-11-$dd.json',
         );
         final data =
             jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
@@ -575,7 +575,7 @@ void main() {
   group('story screen — converted and no-module', () {
     testWidgets('converted story renders (institutions + extra, no exam notes)',
         (tester) async {
-      final file = File('../renovated-editions/data-2026-11-01.json');
+      final file = File('assets/editions/data-2026-11-01.json');
       final data =
           jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
       expect(data['renovation_format'], 'learning-module-v2');
@@ -595,7 +595,7 @@ void main() {
 
     testWidgets('converted story with no institutions omits the section',
         (tester) async {
-      final file = File('../renovated-editions/data-2026-11-03.json');
+      final file = File('assets/editions/data-2026-11-03.json');
       final data =
           jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
       final edition = Edition.fromJson(data);

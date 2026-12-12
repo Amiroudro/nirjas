@@ -395,7 +395,7 @@ void main() {
       // A real converted story (1 Nov, renovation_format
       // "learning-module-v2"): institutions + extra knowledge as
       // their own sections, news source as an object, list MCQs.
-      final file = File('../renovated-editions/data-2026-11-01.json');
+      final file = File('assets/editions/data-2026-11-01.json');
       final data =
           jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
       final edition = Edition.fromJson(data);
