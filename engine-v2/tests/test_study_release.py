@@ -14,7 +14,7 @@ from common import in_edition_window
 from edition_quality import apply_bangla_review, edition_problems
 from publish_v2 import archive_validator_failures, package_files, package_fingerprint, run_publish
 from run_v2 import run_from_articles, shortlist_clusters
-from step3_decide import ADMISSION_PROMOTION, ROUTINE_DETENTION, decide
+from step3_decide import ADMISSION_PROMOTION, PRIVATE_PROMOTION_OR_ELECTION, ROUTINE_DETENTION, decide
 from study_context import ADB_EDUCATION_ARTICLE, ADB_EDUCATION_SOURCE, attach_study_context
 from concept_chains import POLICY_RATE_ARTICLE
 
@@ -33,6 +33,18 @@ class StudyReleaseTests(unittest.TestCase):
                    "url": "https://tbsnews.net/news/incident"}
         self.assertEqual(decide(article)["reason"], ROUTINE_DETENTION)
         self.assertEqual(shortlist_clusters([{"main_id": "a12"}], {"a12": article}), [])
+
+    def test_promotional_sports_rights_and_internal_votes_are_not_exam_news(self):
+        for title in ("Netflix secures US rights for FIFA World Cups",
+                      "University officers association elects new executive committee"):
+            self.assertEqual(decide({"title": title})["reason"], PRIVATE_PROMOTION_OR_ELECTION)
+
+    def test_english_questions_with_bangla_months_fail(self):
+        en = {"stories": [], "mcqs": [{"no": 13, "section": "Current Affairs",
+              "question": "When was it announced?", "options": {"A": "Monday"}, "correct": "A"}]}
+        bn = {"stories": {}, "mcqs": {"13": {"question": "The report was published in নভেম্বর. When was it announced?",
+              "explanation": "প্রতিবেদনে প্রকাশের তারিখ উল্লেখ করা হয়েছে।"}}}
+        self.assertEqual(edition_problems(en, bn), ["MCQ 13: needs Bangla question"])
 
     def test_admission_fair_does_not_enter_the_review_budget(self):
         article = {"id": "ad", "title": "University opens Spring admission fair",

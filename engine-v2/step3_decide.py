@@ -890,6 +890,7 @@ def _score3(head_norm, text_norm, matches):
 # ---------------------------------------------------------------- main pass
 ADMISSION_PROMOTION = "institution-specific admission promotion"
 ROUTINE_DETENTION = "individual detention without a headline policy change"
+PRIVATE_PROMOTION_OR_ELECTION = "commercial rights or internal association election"
 
 
 def _decide_main(article, allow_opinion=False, word_cap=200):
@@ -919,6 +920,11 @@ def _decide_main(article, allow_opinion=False, word_cap=200):
     if (re.search(r"\b(?:arrests?|detains?)\s+\d+\b|\d+\s*জনকে\s*(?:আটক|গ্রেপ্তার)", head_norm)
             and not _has_any(head_norm, _INSTRUMENT_TERMS)):
         return reject(ROUTINE_DETENTION)
+    if (re.search(r"\b(?:netflix|broadcast|broadcasting|streaming|media rights)\b.*"
+                  r"\b(?:rights|world cup)\b|\bassociation\b.*\belects?\b.*\bcommittee\b",
+                  head_norm)
+            and not _has_any(head_norm, _INSTRUMENT_TERMS)):
+        return reject(PRIVATE_PROMOTION_OR_ELECTION)
 
     # --- Time window: older than 36 months -> reject, reason "too old".
     pub = _parse_date(article.get("published"))
