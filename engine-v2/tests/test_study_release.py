@@ -13,11 +13,18 @@ from content_gate import check_edition
 from edition_quality import apply_bangla_review, edition_problems
 from publish_v2 import archive_validator_failures, package_files, package_fingerprint, run_publish
 from run_v2 import run_from_articles, shortlist_clusters
+from step3_decide import ADMISSION_PROMOTION, decide
 from study_context import attach_study_context
 from concept_chains import POLICY_RATE_ARTICLE
 
 
 class StudyReleaseTests(unittest.TestCase):
+    def test_admission_fair_does_not_enter_the_review_budget(self):
+        article = {"id": "ad", "title": "University opens Spring admission fair",
+                   "url": "https://tbsnews.net/news/fair"}
+        self.assertEqual(decide(article)["reason"], ADMISSION_PROMOTION)
+        self.assertEqual(shortlist_clusters([{"main_id": "ad"}], {"ad": article}), [])
+
     def test_review_limit_stops_when_briefing_fills_or_reaches_eighty(self):
         def batch(*args):
             limit = args[-2]
