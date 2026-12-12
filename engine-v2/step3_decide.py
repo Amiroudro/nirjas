@@ -888,6 +888,9 @@ def _score3(head_norm, text_norm, matches):
 
 
 # ---------------------------------------------------------------- main pass
+ADMISSION_PROMOTION = "institution-specific admission promotion"
+
+
 def _decide_main(article, allow_opinion=False, word_cap=200):
     if not isinstance(article, dict):
         raise ValueError("article is not a dict")
@@ -908,6 +911,10 @@ def _decide_main(article, allow_opinion=False, word_cap=200):
         return {"id": aid, "decision": "reject", "score": 0,
                 "topic_primary": "", "topic_secondary": "",
                 "evidence_quote": "", "reason": reason}
+
+    if re.search(r"\badmissions?\s+(?:fair|fest(?:ival)?|campaign|offer)\b|"
+                 r"ভর্তি\s*(?:মেলা|উৎসব|অফার)", head_norm):
+        return reject(ADMISSION_PROMOTION)
 
     # --- Time window: older than 36 months -> reject, reason "too old".
     pub = _parse_date(article.get("published"))
