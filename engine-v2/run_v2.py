@@ -22,6 +22,7 @@ Nothing is published. v1 is never touched. Run:
 """
 import argparse
 import json
+import re
 import sys
 import time
 from collections import Counter
@@ -32,7 +33,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from step2_prefilter import prefilter_batch, write_log
-from step3_decide import decide, decide_batch, score_editorial
+from step3_decide import ADMISSION_PROMOTION, decide, decide_batch, score_editorial
 from step1_collect import (fetch_bodies_for_kept, fetch_bodies_for_mains,
                            pick_main, pick_main_with_bodies,
                            resolve_slug_titles)
@@ -218,12 +219,20 @@ DAILY_PUBLISHER_HOSTS = frozenset({
 def shortlist_clusters(clusters, by_id, limit=50):
     """Budget full-text review by headline relevance and publisher group."""
     ranks = {}
+    funding = set()
     groups = ([], [])
     for cluster in clusters:
         article = by_id[cluster["main_id"]]
         headline = {key: article[key] for key in ("title", "source", "published", "url", "id")
                     if key in article}
         decision = decide(headline)
+        if decision.get("reason") == ADMISSION_PROMOTION:
+            continue
+        if re.search(r"\b(?:adb|world bank|asian development bank)\b.*"
+                     r"\b(?:approves?|signs?|financing package)\b|"
+                     r"(?:এডিবি|বিশ্বব্যাংক).*(?:অনুমোদন|ঋণচুক্তি)",
+                     headline.get("title", ""), re.I):
+            funding.add(cluster["main_id"])
         published = common.parse_pubdate(article.get("published") or "")
         ranks[cluster["main_id"]] = (
             {"keep": 0, "maybe": 1, "reject": 2}.get(decision["decision"], 2),
@@ -235,7 +244,13 @@ def shortlist_clusters(clusters, by_id, limit=50):
     rank = lambda cluster: ranks[cluster["main_id"]]
     daily, other = (sorted(group, key=rank) for group in groups)
     chosen = daily[:35] + other[:15]
-    chosen.extend(sorted(daily[35:] + other[15:], key=rank)[:limit - len(chosen)])
+    reserve = sorted(daily[35:] + other[15:], key=rank)
+    gap = 50 - len(chosen)
+    chosen.extend(reserve[:gap])
+    extra = reserve[gap:]
+    funded_projects = [row for row in extra if row["main_id"] in funding][:3]
+    extra = funded_projects + [row for row in extra if row not in funded_projects]
+    chosen.extend(extra[:limit - len(chosen)])
     return chosen
 
 
